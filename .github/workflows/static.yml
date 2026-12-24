@@ -18,7 +18,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Unpack and validate atlas
+      - name: Unpack and validate base atlas
         run: |
           set -euo pipefail
           mkdir -p public
@@ -26,9 +26,22 @@ jobs:
             unzip -t "$file" >/dev/null
             unzip -o -q "$file" -d public
           done
-          test -f public/index.html
-          test -f public/galaxy.html
           python3 -c "import json; assert json.load(open('public/million/meta.json'))['count'] == 1000000"
+      - name: Build pinned expansion and validate safety
+        run: |
+          set -euo pipefail
+          curl -fL --retry 2 --max-time 90 https://raw.githubusercontent.com/pocakka/piperic-datasets/ba20478f2b21c37f57f202094d1f4c1e926c4bca/top-1m/top-1m.csv.gz -o piperic.csv.gz
+          echo '77bcb23e0b1a23aa2390e97e7e9571703aba2f40fa8859eab5288475968cf624  piperic.csv.gz' | sha256sum -c
+          unzip -t atlas-v5-secure.zip >/dev/null
+          unzip -q atlas-v5-secure.zip
+          curl -fsSL --retry 2 --max-time 60 https://www.phishing.army/download/phishing-army-domains.txt -o phishing.txt
+          curl -fsSL --retry 2 --max-time 60 https://malware-filter.gitlab.io/urlhaus-filter/urlhaus-filter-domains-online.txt -o malware.txt
+          python3 atlas-v5/build.py public piperic.csv.gz phishing.txt malware.txt
+          cp atlas-v5/{index.html,galaxy.html,galaxy.js,galaxy.css,hints.js,app.js} public/
+          node --check public/galaxy.js
+          node --check public/app.js
+          python3 atlas-v5/validate.py public phishing.txt malware.txt
+          python3 atlas-v5/validate.py public phishing.txt malware.txt million-recent
           touch public/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
