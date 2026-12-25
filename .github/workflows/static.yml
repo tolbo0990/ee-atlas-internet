@@ -43,6 +43,17 @@ jobs:
           python3 atlas-v5/validate.py public phishing.txt malware.txt
           python3 atlas-v5/validate.py public phishing.txt malware.txt million-recent
           touch public/.nojekyll
+      - name: Publish unified 3D city and preserved catalog
+        run: |
+          set -euo pipefail
+          unzip -t atlas-city-overlay.zip >/dev/null
+          unzip -o -q atlas-city-overlay.zip -d public
+          rm -f public/galaxy.js
+          node --check public/city-app.mjs
+          node --check public/city-core.mjs
+          test -f public/knowledge.html
+          test -f public/catalog.html
+          grep -q "CONCEPT 05" public/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
